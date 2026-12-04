@@ -1,284 +1,179 @@
-
-// ======================================
-// MUSICWAVE - REPRODUCTOR MUSICAL
-// ======================================
-
-// Elementos HTML
-const audio = document.getElementById("audio");
-const musicInput = document.getElementById("musicInput");
-const songList = document.getElementById("songList");
-const search = document.getElementById("search");
-
+const fileInput = document.getElementById("fileInput");
+const trackList = document.getElementById("trackList");
+const audio = document.getElementById("audioPlayer");
 const playButton = document.getElementById("playButton");
-const currentTitle = document.getElementById("currentTitle");
-const currentArtist = document.getElementById("currentArtist");
-const progress = document.getElementById("progress");
+const seekBar = document.getElementById("seekBar");
 const currentTime = document.getElementById("currentTime");
 const duration = document.getElementById("duration");
-const volume = document.getElementById("volume");
-const emptyMessage = document.getElementById("emptyMessage");
+const nowTitle = document.getElementById("nowTitle");
+const nowArtist = document.getElementById("nowArtist");
+const miniCover = document.getElementById("miniCover");
+const likeCurrent = document.getElementById("likeCurrent");
+const searchInput = document.getElementById("searchInput");
+const libraryHint = document.getElementById("libraryHint");
 
-// Variables
-let songs = [];
+let tracks = [];
 let currentIndex = -1;
-let favorites = [];
-let favoriteMode = false;
+let favorites = new Set();
+let activeFilter = "all";
+let objectUrls = [];
 
-// ======================================
-// AGREGAR CANCIONES
-// ======================================
-
-musicInput.addEventListener("change", function () {
-    const files = Array.from(this.files);
-
-    files.forEach(file => {
-        if (!file.type.startsWith("audio/")) return;
-
-        songs.push({
-            name: file.name.replace(/\.[^/.]+$/, ""),
-            url: URL.createObjectURL(file)
-        });
+fileInput.addEventListener("change", (event) => {
+  const files = [...event.target.files].filter(file => file.type.startsWith("audio/"));
+  files.forEach(file => {
+    tracks.push({
+      name: file.name.replace(/\.[^.]+$/, ""),
+      artist: "Archivo local",
+      file,
+      url: URL.createObjectURL(file),
+      duration: 0
     });
-
-    renderSongs();
-    this.value = "";
+  });
+  libraryHint.textContent = `${tracks.length} canción(es) en tu biblioteca. Los archivos se reproducen desde este dispositivo.`;
+  renderTracks();
+  event.target.value = "";
 });
 
-// ======================================
-// MOSTRAR CANCIONES
-// ======================================
+function renderTracks() {
+  const query = searchInput.value.trim().toLowerCase();
+  const visible = tracks.map((track, index) => ({track, index})).filter(({track,index}) => {
+    const matchesSearch = `${track.name} ${track.artist}`.toLowerCase().includes(query);
+    const matchesFilter = activeFilter === "all" || (activeFilter === "favorites" && favorites.has(index)) || (activeFilter === "recent" && index === currentIndex);
+    return matchesSearch && matchesFilter;
+  });
 
-function renderSongs() {
-    songList.innerHTML = "";
+  trackList.innerHTML = "";
+  if (!visible.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty-library";
+    empty.innerHTML = tracks.length ? "⌕<b>No se encontraron canciones</b><span>Prueba con otro nombre o cambia el filtro.</span>" : '♫<b>Tu biblioteca está esperando música</b><span>Usa “Añadir música” para cargar tus canciones.</span>';
+    trackList.appendChild(empty);
+    return;
+  }
 
-    const filtered = songs
-        .map((song, index) => ({ ...song, index }))
-        .filter(song => {
-            const matchesSearch = song.name
-                .toLowerCase()
-                .includes(search.value.toLowerCase());
-
-            const matchesFavorite =
-                !favoriteMode || favorites.includes(song.index);
-
-            return matchesSearch && matchesFavorite;
-        });
-
-    emptyMessage.style.display =
-        filtered.length > 0 ? "none" : "block";
-
-    filtered.forEach(song => {
-        const card = document.createElement("div");
-        card.className = "song";
-
-        const cover = document.createElement("div");
-        cover.className = "cover";
-        cover.textContent = "♫";
-
-        const title = document.createElement("h3");
-        title.textContent = song.name;
-
-        const description = document.createElement("p");
-        description.textContent = "Tu música";
-
-        const favoriteButton = document.createElement("button");
-
-        favoriteButton.textContent =
-            favorites.includes(song.index) ? "♥" : "♡";
-
-        favoriteButton.style.marginTop = "12px";
-
-        favoriteButton.addEventListener("click", event => {
-            event.stopPropagation();
-            toggleFavorite(song.index);
-        });
-
-        card.addEventListener("click", () => {
-            playSong(song.index);
-        });
-
-        card.append(
-            cover,
-            title,
-            description,
-            favoriteButton
-        );
-
-        songList.appendChild(card);
+  visible.forEach(({track,index}) => {
+    const row = document.createElement("div");
+    row.className = `track ${index === currentIndex ? "selected" : ""}`;
+    const number = document.createElement("span");
+    number.className = "track-index";
+    number.textContent = index + 1;
+    const title = document.createElement("div");
+    title.className = "track-title";
+    const cover = document.createElement("span");
+    cover.className = "track-cover";
+    cover.textContent = "♫";
+    const words = document.createElement("span");
+    const name = document.createElement("b");
+    name.textContent = track.name;
+    const artist = document.createElement("small");
+    artist.textContent = track.artist;
+    words.append(name, artist);
+    title.append(cover, words);
+    const album = document.createElement("span");
+    album.className = "album";
+    album.textContent = track.file.name;
+    const favorite = document.createElement("button");
+    favorite.className = favorites.has(index) ? "liked" : "";
+    favorite.textContent = favorites.has(index) ? "♥" : "♡";
+    favorite.setAttribute("aria-label", "Marcar como favorita");
+    favorite.addEventListener("click", () => {
+      favorites.has(index) ? favorites.delete(index) : favorites.add(index);
+      renderTracks();
+      updateCurrentLike();
     });
+    const time = document.createElement("span");
+    time.textContent = formatTime(track.duration);
+    row.append(number, title, album, favorite, time);
+    row.addEventListener("dblclick", () => playTrack(index));
+    title.addEventListener("click", () => playTrack(index));
+    trackList.appendChild(row);
+  });
 }
 
-// ======================================
-// REPRODUCIR CANCIÓN
-// ======================================
-
-function playSong(index) {
-    if (!songs[index]) return;
-
-    currentIndex = index;
-
-    audio.src = songs[index].url;
-    audio.play();
-
-    currentTitle.textContent = songs[index].name;
-    currentArtist.textContent = "Reproduciendo en MusicWave";
-
-    playButton.textContent = "⏸";
-
-    progress.value = 0;
-    currentTime.textContent = "0:00";
-    duration.textContent = "0:00";
-}
-
-// ======================================
-// PAUSAR Y REANUDAR
-// ======================================
-
-function togglePlay() {
-    if (currentIndex === -1) {
-        if (songs.length > 0) {
-            playSong(0);
-        }
-        return;
-    }
-
-    if (audio.paused) {
-        audio.play();
-    } else {
-        audio.pause();
-    }
-}
-
-// Actualizar botón según el estado real
-audio.addEventListener("play", () => {
-    playButton.textContent = "⏸";
-});
-
-audio.addEventListener("pause", () => {
+function playTrack(index) {
+  if (index < 0 || index >= tracks.length) return;
+  currentIndex = index;
+  audio.src = tracks[index].url;
+  audio.play().then(() => {
+    playButton.textContent = "Ⅱ";
+  }).catch(() => {
     playButton.textContent = "▶";
+  });
+  nowTitle.textContent = tracks[index].name;
+  nowArtist.textContent = tracks[index].artist;
+  miniCover.textContent = "♫";
+  updateCurrentLike();
+  renderTracks();
+}
+
+playButton.addEventListener("click", () => {
+  if (currentIndex === -1) {
+    if (tracks.length) playTrack(0);
+    return;
+  }
+  if (audio.paused) {
+    audio.play();
+    playButton.textContent = "Ⅱ";
+  } else {
+    audio.pause();
+    playButton.textContent = "▶";
+  }
 });
 
-// ======================================
-// SIGUIENTE CANCIÓN
-// ======================================
-
-function nextSong() {
-    if (songs.length === 0) return;
-
-    const nextIndex = (currentIndex + 1) % songs.length;
-
-    playSong(nextIndex);
-}
-
-// ======================================
-// CANCIÓN ANTERIOR
-// ======================================
-
-function previousSong() {
-    if (songs.length === 0) return;
-
-    const previousIndex =
-        (currentIndex - 1 + songs.length) % songs.length;
-
-    playSong(previousIndex);
-}
-
-// ======================================
-// SISTEMA DE FAVORITOS
-// ======================================
-
-function toggleFavorite(index) {
-    if (favorites.includes(index)) {
-        favorites = favorites.filter(item => item !== index);
-    } else {
-        favorites.push(index);
-    }
-
-    renderSongs();
-}
-
-function showFavorites() {
-    favoriteMode = true;
-    renderSongs();
-}
-
-function showAll() {
-    favoriteMode = false;
-    renderSongs();
-}
-
-// ======================================
-// BUSCADOR
-// ======================================
-
-search.addEventListener("input", () => {
-    renderSongs();
+document.getElementById("nextButton").addEventListener("click", () => {
+  if (tracks.length) playTrack((currentIndex + 1) % tracks.length);
 });
-
-// ======================================
-// CONTROL DE VOLUMEN
-// ======================================
-
-volume.addEventListener("input", function () {
-    audio.volume = Number(this.value);
+document.getElementById("prevButton").addEventListener("click", () => {
+  if (tracks.length) playTrack((currentIndex - 1 + tracks.length) % tracks.length);
 });
-
-audio.volume = 0.7;
-
-// ======================================
-// FORMATO DE TIEMPO
-// ======================================
-
-function formatTime(seconds) {
-    if (!Number.isFinite(seconds)) {
-        return "0:00";
-    }
-
-    const minutos = Matemáticas.suelo(segundos / 60);
-    const restante = Matemáticas.suelo(segundos % 60);
-
-    retorno minutos + ":" +
-        Cadena(restante).padStart(2, "0");
-}
-
-// ================================
-// ACTUALIZAR DURACIÓN Y PROGRESO
-// ================================
 
 audio.addEventListener("metadatos cargados", () => {
-    duración.contenido de texto = formatearHora(audio.duración);
+  duración.contenido de texto = formatearHora(audio.duración);
+  si (Índice real >= 0) {
+    pistas[Índice real].duración = audio.duración;
+    pistas de renderizado();
+  }
 });
-
 audio.addEventListener("actualización de hora", () => {
-    si (audio.duración) {
-        progreso.valor =
-            (audio.hora actual / audio.duración) * 100;
-    }
-
-    hora actual.contenido de texto = formatearHora(audio.hora actual);
+  hora real.contenido de texto = formatearHora(audio.hora real);
+  seekBar.valor = audio.duración ? (audio.hora actual / audio.duración) * 100 : 0;
 });
-
-// ================================
-// MOTOR BARRA DE REPRODUCCIÓN
-// ================================
-
-progreso.addEventListener("entrada", función () {
-    si (audio.duración) {
-        audio.hora actual =
-            (Número(esto.valor) / 100) * audio.duración;
-    }
-});
-
-// ================================
-// REPRODUCCIÓN AUTOMÁTICA
-// ================================
-
 audio.addEventListener("terminado", () => {
-    siguiente canción();
+  si (Índice real < pistas.longitud - 1) playTrack(Índice real + 1);
+  else botón de reproducción.contenido de texto = "▶";
+});
+seekBar.addEventListener("entrada", () => {
+  si (audio.duración) audio.hora real = (seekBar.valor / 100) * audio.duración;
+});
+documento.getElementById("barra de volumen").addEventListener("entrada", evento => {
+  audio.volumen = Número(evento.objetivo.valor);
+});
+entrada de búsqueda.addEventListener("entrada", pistas de renderizado);
+
+documento.Selector de consultasTodos(".mosaico").para cada uno(tilde => {
+  tilde.addEventListener("clic", () => {
+    filtrado activo = tilde.dataset.filtrado;
+    pistas de renderizado();
+    documento.Selector de consultas(".sección-biblioteca").desplazarse hacia la vista({comportamiento:"suave"});
+  });
 });
 
-// ================================
-// REPRODUCTOR INICIAL
-// ================================
+comoActual.addEventListener("clic", () => {
+  si (Índice real < 0) retorno;
+  favoritos.has(Índice real) ? favoritos.eliminatorio(Índice real) : favoritos.agregar(Índice real);
+  actualizarCurrentLike();
+  pistas de renderizado();
+});
 
-canciones de renderizado();
+función actualizarCurrentLike() {
+  const apreciado = favoritos.has(Índice real);
+  comoActual.lista de clases.alternar("me gustó", apreciado);
+  comoActual.contenido de texto = apreciado ? "♥" : "♡";
+}
+función formatearHora(segundos) {
+  si (!Número.esfinito(segundos)) retorno "0:00";
+  const mins = Matemáticas.suelo(segundos / 60);
+  const secs = Matemáticas.suelo(segundos % 60).ToString().padStart(2, "0");
+  retorno `${mins}:${secs}`;
+}
+ventana.addEventListener("antes de descargar", () => URL de objetos.para cada uno(url => URL.revocarObjectURL(url)));
