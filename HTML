@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MusicWave — Tu música, tu espacio</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#"><span class="brand-icon">♫</span> music<span>wave</span></a>
+    <p class="side-label">MENÚ</p>
+    <a class="side-link active" href="#inicio">⌂ <span>Inicio</span></a>
+    <a class="side-link" href="#buscar">⌕ <span>Buscar música</span></a>
+    <a class="side-link" href="#biblioteca">▤ <span>Tu biblioteca</span></a>
+    <div class="side-divider"></div>
+    <p class="side-label">TU COLECCIÓN</p>
+    <a class="side-link" href="#biblioteca">＋ <span>Crear playlist</span></a>
+    <a class="side-link" href="#biblioteca">♡ <span>Tus favoritas</span></a>
+    <div class="sidebar-note"><span>♫</span><b>Tu música<br>en un solo lugar</b><small>Añade tus propios archivos y disfruta.</small></div>
+  </aside>
+
+  <main class="main" id="inicio">
+    <header class="topbar">
+      <div class="arrows"><button aria-label="Atrás">‹</button><button aria-label="Adelante">›</button></div>
+      <label class="search" id="buscar">⌕ <input id="searchInput" type="search" placeholder="¿Qué quieres escuchar?"></label>
+      <button class="profile">EF</button>
+    </header>
+
+    <section class="welcome">
+      <div><p class="eyebrow">TU ESPACIO MUSICAL</p><h1>La música se<br><em>siente aquí.</em></h1><p class="welcome-copy">Encuentra tu ritmo, organiza tus canciones y crea una biblioteca a tu manera.</p></div>
+      <div class="welcome-art"><div class="orb orb-one"></div><div class="orb orb-two"></div><div class="music-note">♫</div><div class="art-caption">PRESS PLAY<br>FEEL THE WAVE</div></div>
+    </section>
+
+    <section class="section" id="biblioteca">
+      <div class="section-heading"><div><p class="eyebrow">PARA TI</p><h2>Explora tu música</h2></div><span class="muted">Tu biblioteca personal</span></div>
+      <div class="tiles">
+        <button class="tile tile-purple" data-filter="all"><span>♫</span><b>Toda tu música</b><small>Escucha tu colección</small></button>
+        <button class="tile tile-pink" data-filter="favorites"><span>♥</span><b>Tus favoritas</b><small>Las canciones que amas</small></button>
+        <button class="tile tile-blue" data-filter="recent"><span>◷</span><b>Reproducidas</b><small>Vuelve a escucharlas</small></button>
+      </div>
+    </section>
+
+    <section class="section library-section">
+      <div class="section-heading"><div><p class="eyebrow">BIBLIOTECA</p><h2>Canciones</h2></div><label class="add-button">＋ Añadir música<input id="fileInput" type="file" accept="audio/*" multiple></label></div>
+      <p class="library-hint" id="libraryHint">Añade archivos MP3, WAV u otros formatos de audio desde tu dispositivo para crear tu propia biblioteca.</p>
+      <div class="track-header"><span>#</span><span>TÍTULO</span><span>ÁLBUM / ARCHIVO</span><span>♡</span><span>TIEMPO</span></div>
+      <div id="trackList" class="track-list"><div class="empty-library">♫<b>Tu biblioteca está esperando música</b><span>Usa “Añadir música” para cargar tus canciones.</span></div></div>
+    </section>
+    <footer>MusicWave <span>·</span> Proyecto académico de HTML, CSS y JavaScript</footer>
+  </main>
+
+  <div class="player">
+    <div class="now-playing"><div class="mini-cover" id="miniCover">♫</div><div class="now-text"><b id="nowTitle">Elige una canción</b><span id="nowArtist">Tu biblioteca personal</span></div><button id="likeCurrent" class="heart" aria-label="Marcar favorita">♡</button></div>
+    <div class="player-center"><div class="controls"><button id="prevButton" aria-label="Anterior">|◀</button><button id="playButton" class="play" aria-label="Reproducir">▶</button><button id="nextButton" aria-label="Siguiente">▶|</button></div><div class="timeline"><span id="currentTime">0:00</span><input id="seekBar" type="range" min="0" max="100" value="0"><span id="duration">0:00</span></div></div>
+    <div class="volume">♪ <input id="volumeBar" type="range" min="0" max="1" step="0.01" value="0.8"></div>
+  </div>
+  <audio id="audioPlayer"></audio>
+</body>
+</html>
